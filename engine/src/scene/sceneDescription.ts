@@ -132,6 +132,7 @@ export interface SceneCharacter extends Placement {
 /** An invisible round area. The engine tells when the soles of the hero come in and go out. */
 export interface Zone {
   id: string;
+  /** On the surface the hero stands on: the soles are compared with it. */
   position: Vec3;
   radius: number;
   /** How far above and below `position` it reaches. */
