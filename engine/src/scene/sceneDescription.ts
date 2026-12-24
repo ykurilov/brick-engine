@@ -86,6 +86,8 @@ export interface Garden {
 
 /** A motionless thing drawn from blocks. Everything inside is measured from `position`. */
 export interface Prop {
+  /** Puts out its light in <World unlit>; things with the same id go out together. */
+  id?: string;
   position: Vec3;
   draw(blocks: BlockBuilder): void;
   /** What the hero bumps into: centres and full sizes. Without them the hero walks through. */

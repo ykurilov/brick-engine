@@ -9,6 +9,8 @@ export interface Lamp {
   reach: number;
   /** Surface of the platform under it: what lies lower stays dark. */
   ground: number;
+  /** Which switch puts it out; always shines without one. */
+  lightSwitch?: number;
 }
 
 export const LAMP_CELL = 2;
@@ -19,6 +21,8 @@ const NO_GROUND = -1000;
 const SHORTEST_REACH = 2;
 /** Lights as close as the two lanterns of one post light the ground as one. */
 const TWINS_DISTANCE = 1.6;
+/** Reach of a lamp that is off: nothing is as close to it. */
+const OFF_REACH = 0.001;
 
 /**
  * Real lights cost every surface as much as there are lights in the whole scene. Here the ground plan is cut into
@@ -123,7 +127,7 @@ export function layOutLamps(given: Lamp[]) {
 function joinTwins(lamps: Lamp[]): Lamp[] {
   const joined: Lamp[] = [];
   for (const lamp of lamps) {
-    const twin = joined.find(({ position }) => Math.hypot(...position.map((v, i) => v - lamp.position[i])) < TWINS_DISTANCE);
+    const twin = joined.find(({ position, lightSwitch }) => lightSwitch === lamp.lightSwitch && Math.hypot(...position.map((v, i) => v - lamp.position[i])) < TWINS_DISTANCE);
     if (!twin) joined.push({ ...lamp });
     else {
       twin.position = twin.position.map((v, i) => (v + lamp.position[i]) / 2) as Vec3;
@@ -133,9 +137,25 @@ function joinTwins(lamps: Lamp[]): Lamp[] {
   return joined;
 }
 
+let shining: { lightSwitch?: number; reach: number }[] = [];
+const tableOf = (texture: THREE.Texture) => (texture as THREE.DataTexture).image.data as Float32Array;
+
 /** Must come before the scene is drawn. */
 export function lightLamps(lamps: Lamp[]) {
   lampsUniform.value.cells?.dispose();
   lampsUniform.value.lamps?.dispose();
-  Object.assign(lampsUniform.value, layOutLamps(joinTwins(lamps)));
+  const joined = joinTwins(lamps);
+  const layout = layOutLamps(joined);
+  Object.assign(lampsUniform.value, layout);
+  shining = joined.map(({ lightSwitch }, i) => ({ lightSwitch, reach: tableOf(layout.lamps)[i * 4 + 3] }));
+}
+
+/** Lamps with these switches stop shining, all others shine. */
+export function turnOffLamps(switches: ReadonlySet<number>) {
+  const { lamps } = lampsUniform.value;
+  if (!lamps) return;
+  shining.forEach(({ lightSwitch, reach }, i) => {
+    tableOf(lamps)[i * 4 + 3] = lightSwitch !== undefined && switches.has(lightSwitch) ? OFF_REACH : reach;
+  });
+  lamps.needsUpdate = true;
 }

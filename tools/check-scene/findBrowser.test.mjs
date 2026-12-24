@@ -1,3 +1,4 @@
+import { chromium } from 'playwright-core';
 import { expect, it } from 'vitest';
 import { findBrowser } from './findBrowser.mjs';
 
@@ -18,6 +19,11 @@ it.each([
 
 it('prefers the downloaded browser to the installed one', () => {
   expect(findBrowser(DOWNLOADED, computer('linux', [DOWNLOADED, '/usr/bin/chromium']))).toBe(DOWNLOADED);
+});
+
+it('knows without being told where the browser is downloaded to', () => {
+  const own = chromium.executablePath();
+  expect(findBrowser(undefined, computer('linux', [own, '/usr/bin/chromium']))).toBe(own);
 });
 
 it('takes the browser it is told to take', () => {

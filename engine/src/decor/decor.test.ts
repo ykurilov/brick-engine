@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { checkScene } from '../scene/checkScene';
-import type { Prop } from '../scene/sceneDescription';
+import { findHollowProps } from '../scene/hollowProps';
+import type { Prop, SceneDescription } from '../scene/sceneDescription';
 import { BlockBuilder, type Vec3 } from '../scenery/blockBuilder';
 import { STUD_HEIGHT } from '../scenery/studs';
 import { decor } from './index';
@@ -91,13 +92,12 @@ describe.each(things)('%s', (_, prop) => {
   const solids = solidsOf(prop);
 
   it('passes the check of a scene', () => {
-    expect(
-      checkScene({
-        spawn: { position: [0, SURFACE + 1.2, 25], heading: 0 },
-        platforms: [{ id: 'meadow', position: [0, 0, 0], size: [60, 2, 60], color: '#4caf50' }],
-        props: [prop],
-      }).join('\n')
-    ).toBe('');
+    const scene: SceneDescription = {
+      spawn: { position: [0, SURFACE + 1.2, 25], heading: 0 },
+      platforms: [{ id: 'meadow', position: [0, 0, 0], size: [60, 2, 60], color: '#4caf50' }],
+      props: [prop],
+    };
+    expect([...checkScene(scene), ...findHollowProps(scene)].join('\n')).toBe('');
   });
 
   it('is solid only where something is drawn', () => {

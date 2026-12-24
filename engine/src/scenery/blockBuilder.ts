@@ -13,6 +13,8 @@ interface ShapeStyle {
   yaw?: number;
   /** How far the wind moves the shape, in world units. */
   sway?: number;
+  /** The hero goes through it on purpose: leaves, flags, smoke. */
+  soft?: boolean;
   /** The colour it shines with after dark; by day nothing changes. */
   glow?: string;
   /** Lights everything around so far after dark, in world units; for `props` only. */
@@ -50,6 +52,8 @@ export class BlockBuilder {
   private glows: number[] = [];
   private crafts: number[] = [];
   private craftedShapes = 0;
+  /** For every vertex. */
+  private softs: boolean[] = [];
   private lights: BlockLight[] = [];
   private indices: number[] = [];
   private frame = { x: 0, y: 0, z: 0, cos: 1, sin: 0 };
@@ -181,6 +185,7 @@ export class BlockBuilder {
     geometry.setAttribute('glow', new THREE.Float32BufferAttribute(this.glows, 3));
     if (this.crafts.some((value) => value !== 0)) geometry.setAttribute('craft', new THREE.Float32BufferAttribute(this.crafts, 4));
     geometry.userData.lights = this.lights;
+    if (this.softs.includes(true)) geometry.userData.soft = this.softs;
     geometry.setIndex(this.indices);
     geometry.computeBoundingSphere();
     return geometry;
@@ -220,6 +225,7 @@ export class BlockBuilder {
       const shade = low + (high - low) * ((p[1] / Math.max(halfHeight, 0.001)) * 0.5 + 0.5);
       this.colors.push(r * shade, g * shade, b * shade);
       this.sways.push(style.sway ?? 0);
+      this.softs.push(style.soft ?? false);
       this.glows.push(...glow);
       if (craft) this.crafts.push(craft.code, p[0] + craft.shift[0], p[1] + craft.shift[1], p[2] + craft.shift[2]);
       else this.crafts.push(0, 0, 0, 0);

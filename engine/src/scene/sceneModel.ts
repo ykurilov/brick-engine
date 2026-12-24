@@ -9,6 +9,7 @@ import { mergePlants, type Plant } from './plants';
 import { drawHills, drawProps, drawSlopes } from './drawnThings';
 import { getLand, type Land } from './land';
 import { NO_STUDS, PlasticMesh } from './plasticMesh';
+import { lightSwitchOf } from './propSwitches';
 import { platformUnder, surfaceOf, type Area } from './platforms';
 import type { Garden, Platform, Saw, SceneDescription } from './sceneDescription';
 import { buildStudLevels, type StudLevels } from './studDetail';
@@ -110,7 +111,7 @@ function buildSceneModel(scene: SceneDescription): SceneModel {
     (isGrass(scene, { surface }) ? grass : plastic).at(slope.area.z).push((mesh) => mesh.slope(slope));
   }
   drawProps(scene).forEach((prop, i) => {
-    if (prop) plastic.at(props[i].position[2]).push((mesh) => mesh.add(prop.geometry));
+    if (prop) plastic.at(props[i].position[2]).push((mesh) => mesh.add(prop.geometry, lightSwitchOf(scene, props[i])));
   });
   for (const part of dangerFittings(scene)) plastic.at(part.z).push((mesh) => mesh.add(part.geometry));
 

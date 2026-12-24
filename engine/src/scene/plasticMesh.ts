@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { STUD_HEIGHT, STUD_RADIUS } from '../scenery/studs';
 import type { Vec3 } from '../scenery/blockBuilder';
+import { NO_SWITCH } from '../scenery/lightSwitches';
 import type { Relief, SlopeShape } from './land';
 import { surfaceOf, type Area } from './platforms';
 
@@ -51,6 +52,8 @@ export class PlasticMesh {
   private glows: number[] = [];
   /** Only of the added shapes, after as many zeros as there were vertices before them. */
   private crafts: number[] = [];
+  /** Only when something added can be put out. */
+  private lightSwitches: number[] = [];
   private indices: number[] = [];
 
   constructor(private readonly studs: StudDetail | null = STUD_DETAILS[0]) {}
@@ -135,8 +138,8 @@ export class PlasticMesh {
     return this;
   }
 
-  /** Adds a finished vertex-coloured shape without studs. */
-  add(geometry: THREE.BufferGeometry) {
+  /** Adds a finished vertex-coloured shape without studs; `lightSwitch` puts out its glow. */
+  add(geometry: THREE.BufferGeometry, lightSwitch = NO_SWITCH) {
     const offset = this.positions.length / 3;
     const append = (target: number[], name: string) => {
       const array = geometry.getAttribute(name).array;
@@ -152,6 +155,10 @@ export class PlasticMesh {
     append(this.glows, 'glow');
     const count = geometry.getAttribute('position').count;
     for (let i = 0; i < count; i += 1) this.studCells.push(0, 0, 0, 0);
+    if (lightSwitch !== NO_SWITCH) {
+      while (this.lightSwitches.length < offset) this.lightSwitches.push(NO_SWITCH);
+      for (let i = 0; i < count; i += 1) this.lightSwitches.push(lightSwitch);
+    }
     const index = geometry.getIndex()!;
     for (let i = 0; i < index.count; i += 1) this.indices.push(index.getX(i) + offset);
     return this;
@@ -167,6 +174,10 @@ export class PlasticMesh {
     if (this.crafts.some((value) => value !== 0)) {
       while (this.crafts.length < (this.positions.length / 3) * 4) this.crafts.push(0);
       geometry.setAttribute('craft', new THREE.Float32BufferAttribute(this.crafts, 4));
+    }
+    if (this.lightSwitches.length > 0) {
+      while (this.lightSwitches.length < this.positions.length / 3) this.lightSwitches.push(NO_SWITCH);
+      geometry.setAttribute('lightSwitch', new THREE.Float32BufferAttribute(this.lightSwitches, 1));
     }
     geometry.setIndex(this.indices);
     geometry.computeBoundingSphere();

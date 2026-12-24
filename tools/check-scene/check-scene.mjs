@@ -6,6 +6,8 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { findBrowser } from './findBrowser.mjs';
+import { removeOldShots } from './oldShots.mjs';
+import { readPage, startGame } from './startGame.mjs';
 
 const REPOSITORY = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 /** Сами программы, а не ярлыки из .bin: ярлыки на Windows так не запускаются. */
@@ -29,6 +31,7 @@ if (!process.argv[2] || !existsSync(join(game, 'index.html'))) {
 }
 const out = resolve(process.argv[3] ?? join(REPOSITORY, 'check-scene-out'));
 mkdirSync(out, { recursive: true });
+removeOldShots(out);
 
 const results = [];
 const toLookAt = [];
@@ -93,17 +96,6 @@ async function openBrowser(executablePath) {
 }
 
 const heroOf = (page) => page.evaluate(() => window.__BRICK_ENGINE__ ?? null);
-
-/** Ждёт, пока картинка видна и героем можно управлять. */
-async function appears(page) {
-  const limit = hasVideoCard ? 60 : 240;
-  for (const start = Date.now(); Date.now() - start < limit * 1000; await pause(100)) {
-    const problems = await page.locator('[role=alert] li').allTextContents();
-    if (problems.length > 0) return { problems };
-    if ((await heroOf(page))?.isLed) return { seconds: ((Date.now() - start) / 1000).toFixed(1) };
-  }
-  return { problems: [`за ${limit} с игра не показалась или не отдала управление`], isTooLate: true };
-}
 
 /** Секунду смотрит на героя, которого никто не трогает. */
 async function standsStill(page) {
@@ -201,10 +193,17 @@ async function openGame(browser, screen) {
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text().slice(0, 400)));
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(address);
-  const { problems, seconds, isTooLate } = await appears(page);
+  const menu = screen === 'desktop' ? 'desktop-0-menu.png' : 'phone-menu.png';
+  const { problems, seconds, isTooLate, pressed } = await startGame(readPage(page), {
+    limitMs: hasVideoCard ? 60000 : 240000,
+    onMenu: async () => {
+      await page.screenshot({ path: join(out, menu) });
+      toLookAt.push(`${menu}: экран до начала игры`);
+    },
+  });
   if (isTooLate && !hasVideoCard && errors.length === 0) {
     unclear(`${screen}: сцена показалась`, `${problems[0]}. ${NO_VIDEO_CARD}`);
-  } else if (!report(!problems, `${screen}: сцена показалась`, problems ? `\n  ${problems.join('\n  ')}` : `за ${seconds} с`)) {
+  } else if (!report(!problems, `${screen}: сцена показалась`, problems ? `\n  ${problems.join('\n  ')}` : `за ${seconds} с${pressed.length > 0 ? `, на стартовом экране нажато: ${pressed.join(', ')}` : ''}`)) {
     await page.screenshot({ path: join(out, `${screen}-problem.png`) });
   }
   return { page, errors, isShown: !problems };
@@ -217,6 +216,9 @@ async function checkDesktop(browser) {
     const { isFine, place } = await standsStill(page);
     report(isFine, 'герой стоит на опоре', place);
     await page.screenshot({ path: join(out, 'desktop-1-start.png') });
+    const hollow = await page.evaluate(() => window.__BRICK_ENGINE__.hollowProps());
+    const advice = 'Растяни solids до нарисованного. Нарочно мягкой фигуре дай soft: true';
+    report(hollow.length === 0, 'герой не входит внутрь предметов', hollow.length ? `\n  ${hollow.join('\n  ')}\n  ${advice}` : '');
 
     await startFrames(page);
     for (const [what, isDone] of [['герой прыгает и приземляется', jumps], ['герой бежит', runs]]) {
@@ -259,7 +261,7 @@ let browser;
 let address;
 let hasVideoCard = false;
 try {
-  const browserPath = findBrowser(chromium.executablePath());
+  const browserPath = findBrowser();
   if (!browserPath) {
     unclear('игра в браузере', 'на компьютере нет Chrome, Edge или Chromium. Поставь браузер для проверки: pnpm install-browser');
   } else if (build()) {

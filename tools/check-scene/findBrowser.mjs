@@ -2,6 +2,7 @@
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { posix, win32 } from 'node:path';
+import { chromium } from 'playwright-core';
 
 const MAC_APPS = [
   'Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -33,9 +34,9 @@ function usualPlaces({ platform, env, home }) {
 
 /**
  * Путь к браузеру или null. Главнее всех CHECK_SCENE_BROWSER, за ним браузер из `pnpm install-browser`.
- * @param {string} downloaded куда кладёт браузер `pnpm install-browser`
+ * @param {string} [downloaded] куда кладёт браузер `pnpm install-browser`, известно и без подсказки
  */
-export function findBrowser(downloaded, { platform = process.platform, env = process.env, home = homedir(), exists = existsSync } = {}) {
+export function findBrowser(downloaded = chromium.executablePath(), { platform = process.platform, env = process.env, home = homedir(), exists = existsSync } = {}) {
   if (env.CHECK_SCENE_BROWSER) return env.CHECK_SCENE_BROWSER;
   return [downloaded, ...usualPlaces({ platform, env, home })].find((path) => path && exists(path)) ?? null;
 }

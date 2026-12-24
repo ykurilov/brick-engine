@@ -19,6 +19,8 @@ interface Style {
   shade?: [number, number];
   yaw?: number;
   solid?: Solidity;
+  /** The hero goes through it on purpose. */
+  soft?: boolean;
   /** The colour it shines with after dark. */
   glow?: string;
   /** Lights everything around so far after dark. */

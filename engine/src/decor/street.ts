@@ -36,7 +36,7 @@ export function fountain(position: Vec3, { stone = '#e6ddcf', water = PAINT.wate
   const eight = { segments: 8, yaw: Math.PI / 8 };
   w.box([0, 0.1, 0], [5.4, 0.2, 5.4], tone(stone, 0.84), { material: 'stone', solid: true, bevel: 0.07 });
   ringOfStones(w, 2.1, 0.46, 0.5, 0.72, stone);
-  w.tube([0, 0.38, 0], 2.05, 0.4, water, { ...eight, bevel: 0.01 });
+  w.tube([0, 0.38, 0], 2.05, 0.4, water, { ...eight, bevel: 0.01, soft: true });
   w.tube([0, 0.95, 0], 0.62, 1.1, stone, { material: 'stone', ...eight, topRadius: 0.34, solid: true, shade: [0.85, 1] });
   w.tube([0, 1.62, 0], 0.4, 0.36, stone, { material: 'stone', segments: 16, topRadius: 1.2, shade: [0.8, 1] });
   w.tube([0, 1.88, 0], 1.24, 0.2, stone, { material: 'stone', segments: 16, solid: true });
@@ -52,7 +52,7 @@ export function fountain(position: Vec3, { stone = '#e6ddcf', water = PAINT.wate
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
     // Water leaves each bowl in an arc of three straight pieces
     w.box([cos * 1.3, 1.92, sin * 1.3], [0.2, 0.1, 0.24], PAINT.foam, { yaw: -angle, bevel: 0.04 });
-    w.box([cos * 1.38, 1.24, sin * 1.38], [0.1, 1.4, 0.24], tone(water, 1.25), { yaw: -angle, bevel: 0.03, shade: [1.05, 0.95] });
+    w.box([cos * 1.38, 1.24, sin * 1.38], [0.1, 1.4, 0.24], tone(water, 1.25), { yaw: -angle, bevel: 0.03, shade: [1.05, 0.95], soft: true });
     w.box([cos * 1.4, 0.62, sin * 1.4], [0.27, 0.16, 0.34], PAINT.foam, { yaw: -angle + 0.3, bevel: 0.06 });
     if (i % 2) w.box([cos * 0.62, 2.42, sin * 0.62], [0.09, 0.86, 0.18], tone(water, 1.25), { yaw: -angle, bevel: 0.03 });
   }

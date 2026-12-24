@@ -2,11 +2,15 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { decor } from '../decor';
 import { BlockBuilder } from '../scenery/blockBuilder';
-import { LAMP_CELL, LAMPS_PER_CELL, layOutLamps, type Lamp } from '../scenery/lampLight';
+import { LAMP_CELL, LAMPS_PER_CELL, lampsUniform, layOutLamps, type Lamp } from '../scenery/lampLight';
+import { switchesUniform } from '../scenery/lightSwitches';
 import { drawProps } from './drawnThings';
 import { lampsOf } from './lampsOfScene';
 import { PlasticMesh } from './plasticMesh';
+import { findUnknownLights, installPropLights, putOut } from './propLights';
+import { switchesOf } from './propSwitches';
 import type { Prop, SceneDescription } from './sceneDescription';
+import { getSceneModel } from './sceneModel';
 
 const meadow = (props: Prop[]): SceneDescription => ({
   spawn: { position: [0, 2.2, 0], heading: 0 },
@@ -121,5 +125,55 @@ describe('layOutLamps', () => {
         expect(knownAt(layout, x, z)).toEqual(expect.arrayContaining(reaching));
       }
     }
+  });
+});
+
+/** Switches of all vertices of a part of the world. */
+const switchNumbersOf = ([finest]: THREE.BufferGeometry[]) => [...(finest.getAttribute('lightSwitch')?.array ?? [])];
+
+describe('lights put out', () => {
+  const night = meadow([
+    { ...decor.lamp([5, 1, 0]), id: 'street' },
+    { ...decor.lamp([5, 1, 1.2]), id: 'gate' },
+    { ...decor.lamp([-9, 1, 0]), id: 'street' },
+    decor.lamp([0, 1, 12]),
+  ]);
+  /** How far the lamp close to a place shines now. */
+  const reachAt = (x: number, z: number) => {
+    const { data, width } = (lampsUniform.value.lamps as THREE.DataTexture).image as { data: Float32Array; width: number };
+    const found = Array.from({ length: width }, (_, i) => [...data.slice(i * 4, i * 4 + 4)]).filter((lamp) => Math.hypot(lamp[0] - x, lamp[2] - z) < 0.3);
+    expect(found).toHaveLength(1);
+    return found[0][3];
+  };
+  const stateOf = (id: string) => (switchesUniform.value.image.data as Uint8Array)[switchesOf(night).get(id)! - 1];
+
+  it('all shine until the game says otherwise', () => {
+    installPropLights(night);
+    for (const [x, z] of [[5, 0], [5, 1.2], [-9, 0], [0, 12]]) expect(reachAt(x, z)).toBeGreaterThan(4);
+    expect([stateOf('street'), stateOf('gate')]).toEqual([255, 255]);
+  });
+
+  it('go out together by their id and shine again as before', () => {
+    installPropLights(night);
+    const before = reachAt(5, 0);
+    putOut(night, ['street']);
+    expect([reachAt(5, 0), reachAt(-9, 0)].every((reach) => reach < 0.01)).toBe(true);
+    expect([reachAt(5, 1.2), reachAt(0, 12)].every((reach) => reach > 4)).toBe(true);
+    expect([stateOf('street'), stateOf('gate')]).toEqual([0, 255]);
+    putOut(night, []);
+    expect(reachAt(5, 0)).toBe(before);
+    expect(stateOf('street')).toBe(255);
+  });
+
+  it('are known to the drawn blocks by the number of the switch, the rest of the mesh always shines', () => {
+    const numbers = getSceneModel(night).chunks.flatMap((levels) => switchNumbersOf(levels));
+    expect(new Set(numbers)).toEqual(new Set([0, 1, 2]));
+    const plain = getSceneModel(meadow([decor.lamp([0, 1, 0])])).chunks.flatMap((levels) => switchNumbersOf(levels));
+    expect(plain).toEqual([]);
+  });
+
+  it('do not hide a mistake in the id', () => {
+    expect(findUnknownLights(night, ['street'])).toEqual([]);
+    expect(findUnknownLights(night, ['steret'])).toEqual([expect.stringContaining("'steret'")]);
   });
 });

@@ -12,11 +12,13 @@ import { standingStill, type Emote } from '../character/motion/characterMotion';
 import { heroEvents, type HeroMove } from '../effects/heroEvents';
 import { DEFAULT_FALL_HEIGHT, type Placement } from '../scene/sceneDescription';
 import { getLand } from '../scene/land';
+import { findHollowProps } from '../scene/hollowProps';
 import { getSceneModel } from '../scene/sceneModel';
 import { onlooker } from '../screen/onlooker';
 import { planViews } from '../screen/sceneViews';
 import { soleRise } from '../scenery/studs';
 import { useWorld } from '../worldContext';
+import { letCameraGo } from './cameraRelease';
 import { CLOSEST_ZOOM, DEFAULT_CAMERA_DISTANCE, FollowCamera, furthestZoom } from './followCamera';
 import { Footing, SOLES_BELOW_CENTRE } from './footing';
 import type { HeroMover } from './hero';
@@ -36,6 +38,7 @@ interface HeroBodyProps {
   frozen: boolean;
   /** The player leads the hero. */
   isLed: boolean;
+  isShown: boolean;
 }
 
 // Capsule bottom-to-center (0.35 + 0.30) + floatHeight (0.25) + rayHitForgiveness (0.14) = 1.04;
@@ -81,7 +84,7 @@ const forwardScratch = new THREE.Vector3();
 /** How quickly the run of a frozen hero dies down. */
 const STOP_SECONDS = 0.12;
 
-export function HeroBody({ startAt, look, emote, paused, frozen, isLed }: HeroBodyProps) {
+export function HeroBody({ startAt, look, emote, paused, frozen, isLed, isShown }: HeroBodyProps) {
   const { scene, hero, emit } = useWorld();
   const [movement] = useState(() => movementOf(scene));
   const [paceOfEffects] = useState(() => ({
@@ -121,6 +124,8 @@ export function HeroBody({ startAt, look, emote, paused, frozen, isLed }: HeroBo
   const jumpCooldownRef = useRef(0);
   const hangingForRef = useRef(0);
   const jumpCountRef = useRef(0);
+  const physicsTimeRef = useRef(0);
+  const takeCameraBackRef = useRef<(() => void) | null>(null);
 
   // Direct Space listener so jumping works reliably even after clicking HUD buttons or on non-EN layouts
   useEffect(() => {
@@ -153,8 +158,6 @@ export function HeroBody({ startAt, look, emote, paused, frozen, isLed }: HeroBo
 
   // Later moves go through hero.place
   const [start] = useState(() => ({ ...startAt, position: getLand(scene).aboveGround(startAt.position) }));
-  const pausedRef = useRef(paused);
-  pausedRef.current = paused;
 
   useRidePlatforms(ecctrlRef);
 
@@ -175,6 +178,7 @@ export function HeroBody({ startAt, look, emote, paused, frozen, isLed }: HeroBo
 
   // Comes after the one of Ecctrl
   useBeforePhysicsStep(({ timestep }) => {
+    physicsTimeRef.current += timestep;
     const handle = ecctrlRef.current;
     hillWalk.climb = 0;
     if (getLand(scene).isFlat || !handle?.body || !handle.isOnGround || jumpCooldownRef.current > 0) return;
@@ -241,7 +245,7 @@ export function HeroBody({ startAt, look, emote, paused, frozen, isLed }: HeroBo
     footing.reset(point.y);
     lastYawRef.current = heading;
     appearedForRef.current = 0;
-    if (!pausedRef.current) getFollowCamera()?.placeBehind(point, heading);
+    getFollowCamera()?.placeBehind(point, heading);
     Object.assign(heroTrack, { yaw: heading, soles: point.y - SOLES_BELOW_CENTRE, speed: 0, verticalSpeed: 0 });
     heroTrack.position.copy(point);
     heroTrack.placements += 1;
@@ -372,8 +376,12 @@ export function HeroBody({ startAt, look, emote, paused, frozen, isLed }: HeroBo
     const bodyVel = body ? body.linvel() : handle.currLinVel;
     hero.position.set(bodyPos.x, bodyPos.y, bodyPos.z);
 
+    const ahead = camera.getWorldDirection(forwardScratch);
     window.__BRICK_ENGINE__ = {
       isLed,
+      isShown,
+      time: Number(physicsTimeRef.current.toFixed(3)),
+      cameraHeading: Number(Math.atan2(ahead.x, ahead.z).toFixed(3)),
       x: Number(bodyPos.x.toFixed(3)),
       z: Number(bodyPos.z.toFixed(3)),
       y: Number(bodyPos.y.toFixed(3)),
@@ -383,6 +391,7 @@ export function HeroBody({ startAt, look, emote, paused, frozen, isLed }: HeroBo
       coyote: Number(coyoteTimerRef.current.toFixed(2)),
       cooldown: Number(jumpCooldownRef.current.toFixed(2)),
       jumpCount: jumpCountRef.current,
+      hollowProps: () => findHollowProps(scene),
       views: (aspect) => planViews(scene, aspect),
       lookFrom: (view) => {
         onlooker.view = view;
@@ -390,6 +399,15 @@ export function HeroBody({ startAt, look, emote, paused, frozen, isLed }: HeroBo
     };
 
     const pos = hero.position;
+
+    // Not in the frame of the start: a game that begins with a pause still sees its hero from behind
+    if (startedRef.current && cameraControlsRef.current && paused !== Boolean(takeCameraBackRef.current)) {
+      if (paused) takeCameraBackRef.current = letCameraGo(cameraControlsRef.current);
+      else {
+        takeCameraBackRef.current?.();
+        takeCameraBackRef.current = null;
+      }
+    }
 
     if (!startedRef.current && cameraControlsRef.current && body) {
       startedRef.current = true;

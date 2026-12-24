@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { KeyboardControls, type KeyboardControlsEntry } from '@react-three/drei';
 import { Physics } from '@react-three/rapier';
@@ -10,12 +10,11 @@ import { HeroBody } from './hero/HeroBody';
 import { WORLD_GRAVITY } from './hero/movement';
 import { Characters } from './scene/Characters';
 import { checkScene } from './scene/checkScene';
-import { lampsOf } from './scene/lampsOfScene';
 import { getLand } from './scene/land';
+import { findUnknownLights, installPropLights, putOut } from './scene/propLights';
 import { SceneBodies } from './scene/SceneBodies';
 import type { Placement, SceneDescription } from './scene/sceneDescription';
 import { daylightOf, showTimeOfDay } from './scenery/daylight';
-import { lightLamps } from './scenery/lampLight';
 import { PIXEL_DENSITY } from './scenery/renderQuality';
 import { SunLight } from './scenery/SunLight';
 import { WorldScenery } from './scenery/WorldScenery';
@@ -49,10 +48,12 @@ export interface WorldProps {
   startAt?: Placement;
   look?: CharacterLook;
   pet?: PetId;
-  /** Stops the physics and gives the camera away. */
+  /** Stops the physics and lets the camera go: it stays where the game puts it. */
   paused?: boolean;
   /** The hero stops and does not obey the player; the world lives on. */
   frozen?: boolean;
+  /** Ids of the props whose windows, lamps and other lights are out. May change at any time; without it everything shines. */
+  unlit?: readonly string[];
   emote?: 'none' | 'dance' | 'wave';
   /** False takes the controls from the player, the hero finishes the move it has begun. */
   inputEnabled?: boolean;
@@ -83,7 +84,8 @@ export function World(props: WorldProps) {
     );
   }
   const problems = useMemo(() => checkScene(scene, { startAt, look, pet: props.pet }), [scene, startAt, look, props.pet]);
-  return problems.length > 0 ? <ProblemList problems={problems} /> : <CheckedWorld {...props} />;
+  const unknown = findUnknownLights(scene, props.unlit ?? []);
+  return problems.length + unknown.length > 0 ? <ProblemList problems={[...problems, ...unknown]} /> : <CheckedWorld {...props} />;
 }
 
 function CheckedWorld({
@@ -93,6 +95,7 @@ function CheckedWorld({
   pet = 'none',
   paused = false,
   frozen = false,
+  unlit = [],
   emote = 'none',
   inputEnabled = true,
   shown,
@@ -105,9 +108,12 @@ function CheckedWorld({
   const [daylight] = useState(() => {
     // Materials outlive a scene, so each scene sets its light before anything of it is drawn
     showTimeOfDay(scene.timeOfDay);
-    lightLamps(lampsOf(scene));
+    installPropLights(scene);
+    putOut(scene, unlit);
     return daylightOf(scene);
   });
+  // The game may give a new list with the same ids at every render
+  useLayoutEffect(() => putOut(scene, unlit), [scene, unlit.join('\n')]);
   const [hero] = useState(() => new ControlledHero(getLand(scene).aboveGround(startAt.position)));
   const [isReady, setReady] = useState(false);
   const showsItself = shown === undefined;
@@ -165,6 +171,7 @@ function CheckedWorld({
                 paused={paused}
                 frozen={frozen}
                 isLed={inputEnabled && !paused && !frozen && (isReady || !showsItself)}
+                isShown={isShown}
               />
             </KeyboardControls>
             <Bodies />

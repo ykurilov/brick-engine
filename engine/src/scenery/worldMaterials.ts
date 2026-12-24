@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ATMOSPHERE_GLSL, worldTime } from './atmosphere';
 import { addCraft, BARE_ROCK, FAR_MASONRY } from './craftMaterial';
 import { daylightUniform } from './daylight';
+import { LIGHT_SWITCH_GLSL, switchesUniform } from './lightSwitches';
 import { getNoiseTexture } from './noiseTexture';
 import { STUD_MELT, STUD_RADIUS } from './studs';
 
@@ -16,9 +17,10 @@ function patchMaterial<T extends THREE.Material>(material: T, key: string, patch
 
 /** Shapes with a `glow` shine on their own after dark; elsewhere the attribute is missing and reads as zero. */
 function addGlow(shader: THREE.WebGLProgramParametersWithUniforms) {
+  shader.uniforms.uSwitches = switchesUniform;
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nattribute vec3 glow;\nvarying vec3 vGlow;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
+    .replace('#include <common>', `#include <common>\nattribute vec3 glow;\nvarying vec3 vGlow;\n${LIGHT_SWITCH_GLSL}`)
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow * switchedLight();');
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vGlow;')
     .replace(

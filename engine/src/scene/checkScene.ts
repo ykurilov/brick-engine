@@ -132,6 +132,7 @@ export function checkScene(scene: SceneDescription, { startAt = scene.spawn, loo
   (scene.props ?? []).forEach((prop, i) => {
     const name = `props[${i}]`;
     isPlace(`${name}.position`, prop.position);
+    if (prop.id !== undefined && (typeof prop.id !== 'string' || prop.id === '')) report(`${name}.id: нужна непустая строка.`);
     if (typeof prop.draw !== 'function') report(`${name}.draw: нужна функция, которая рисует предмет.`);
     prop.solids?.forEach((solid, n) => {
       isPlace(`${name}.solids[${n}].position`, solid.position);
