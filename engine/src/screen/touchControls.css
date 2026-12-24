@@ -1,0 +1,108 @@
+.touch-controls {
+  --ink: #17264a;
+  --edge: 14px;
+  --edge-right: calc(var(--edge) + env(safe-area-inset-right));
+  --edge-bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+  --edge-left: calc(var(--edge) + env(safe-area-inset-left));
+  --snap: cubic-bezier(0.3, 1.7, 0.5, 1);
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  pointer-events: none;
+}
+
+.touch-controls * {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (orientation: landscape) and (max-height: 480px) {
+  .touch-controls {
+    --edge: 10px;
+  }
+}
+
+.stick-zone {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 46%;
+  height: min(52%, 330px);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.stick-base {
+  position: absolute;
+  left: calc(var(--edge-left) + 16px);
+  bottom: calc(var(--edge-bottom) + 14px);
+  display: grid;
+  place-items: center;
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  background: radial-gradient(rgb(255 255 255 / 0.16) 56%, rgb(255 255 255 / 0.62) 58% 66%, transparent 68%);
+  opacity: 0.8;
+  transition:
+    transform 0.2s ease-out,
+    opacity 0.2s;
+}
+
+.stick-held {
+  opacity: 1;
+  transition: opacity 0.1s;
+}
+
+.stick-knob {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, #fff 46%, #d8e4f1 50%);
+  box-shadow:
+    0 7px 0 #9fb4cd,
+    0 11px 12px rgb(14 30 66 / 0.4);
+  transition: transform 0.18s var(--snap);
+}
+
+.stick-held .stick-knob {
+  transition: none;
+}
+
+.jump-button {
+  position: absolute;
+  right: calc(var(--edge-right) + 6px);
+  bottom: calc(var(--edge-bottom) + 14px);
+  width: 104px;
+  height: 104px;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.jump-cap {
+  width: 100%;
+  height: 92px;
+  padding: 20px 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 44%, #3c9ff8 52%, #7cc4ff 55% 60%, #1f8df0 63%);
+  box-shadow:
+    0 11px 0 #0e5bb0,
+    0 17px 14px rgb(14 30 66 / 0.4);
+  transition:
+    transform 0.2s var(--snap),
+    box-shadow 0.2s var(--snap);
+}
+
+.jump-pressed .jump-cap {
+  transform: translateY(8px);
+  box-shadow:
+    0 3px 0 #0e5bb0,
+    0 5px 5px rgb(14 30 66 / 0.4);
+  transition-duration: 0.04s;
+}
+
+.jump-cap svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

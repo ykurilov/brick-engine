@@ -1,0 +1,25 @@
+diff --git a/dist/src-Cz0JLHDZ.js b/dist/src-Cz0JLHDZ.js
+index 24b1a531497e9458995ca7e7ec4630f9da9d0061..c58ab0933d8cba20bf9d68fcace76e494ec5027d 100644
+--- a/dist/src-Cz0JLHDZ.js
++++ b/dist/src-Cz0JLHDZ.js
+@@ -10,8 +10,8 @@ import { n as evaluateCurveLUT, t as bakeCurveLUT } from "./CurveLUT-BfMhx3LX.js
+ import { t as createSlerpVec3 } from "./Math-BkrN2TZK.js";
+ import { a as EC_GREEN, c as EC_PURPLE, l as EC_RED, n as EC_BLUE, r as EC_CORNFLOWER_BLUE, s as EC_MED_PURPLE, t as EC_AZURE } from "./Color-rCfz0rNn.js";
+ import * as THREE from "three";
+-import { useFrame, useThree } from "@react-three/fiber";
+-import { CapsuleCollider, RigidBody, useRapier } from "@react-three/rapier";
++import { useThree } from "@react-three/fiber";
++import { CapsuleCollider, RigidBody, useBeforePhysicsStep, useRapier } from "@react-three/rapier";
+ import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from "react";
+ import { QueryFilterFlags } from "@dimforge/rapier3d-compat";
+ import { clamp } from "three/src/math/MathUtils.js";
+@@ -896,7 +896,8 @@ var Ecctrl = /* @__PURE__ */ forwardRef(({ children, debug = false, enable = tru
+ 	* 
+ 	* 
+ 	*/
+-	useFrame(() => {
++	/* Pushes belong to physics steps, not to drawn frames: otherwise speed depends on the screen refresh rate. */
++	useBeforePhysicsStep(() => {
+ 		var _joystick$x, _joystick$y;
+ 		if (!enable || !characterRef.current) return;
+ 		const characterBody = characterRef.current;

@@ -1,0 +1,26 @@
+{
+  "name": "brick-engine-repository",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check-scene": "node tools/check-scene/check-scene.mjs",
+    "install-browser": "playwright-core install --no-shell chromium",
+    "types": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.184.1",
+    "playwright-core": "^1.60.0",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  }
+}

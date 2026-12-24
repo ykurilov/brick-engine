@@ -1,0 +1,22 @@
+{
+  "name": "brick-engine",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/rapier": "^2.2.0",
+    "blockrig": "workspace:*",
+    "ecctrl": "^2.0.2",
+    "three": "^0.184.0",
+    "zustand": "^5.1.0"
+  }
+}

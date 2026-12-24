@@ -1,0 +1,20 @@
+{
+  "name": "blockrig",
+  "private": true,
+  "version": "0.5.0",
+  "description": "The part of blockrig that the engine draws characters with",
+  "license": "MIT",
+  "author": "dimasma0305",
+  "repository": "github:dimasma0305/blockrig",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "three": "^0.184.0"
+  }
+}

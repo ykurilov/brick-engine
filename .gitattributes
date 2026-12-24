@@ -1,0 +1,4 @@
+# На Windows строки остаются такими же: иначе правка библиотеки из patches/ не ложится
+* text=auto eol=lf
+*.glb binary
+*.jpg binary
