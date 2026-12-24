@@ -13,6 +13,7 @@ import { checkScene } from './scene/checkScene';
 import { getLand } from './scene/land';
 import { findUnknownLights, installPropLights, putOut } from './scene/propLights';
 import { SceneBodies } from './scene/SceneBodies';
+import { YieldingPlants } from './scene/YieldingPlants';
 import type { Placement, SceneDescription } from './scene/sceneDescription';
 import { daylightOf, showTimeOfDay } from './scenery/daylight';
 import { PIXEL_DENSITY } from './scenery/renderQuality';
@@ -178,8 +179,9 @@ function CheckedWorld({
             {children}
             <Friends />
           </Physics>
-          {/* After the hero: shadows must use this frame's position */}
+          {/* After the hero: shadows and plants must use this frame's position */}
           <SunLight focus={hero.position} daylight={daylight} />
+          <YieldingPlants />
 
           <Pet petId={pet} isCelebrating={emote === 'dance'} posesAt={paused ? hero.position : null} />
           <Bricks />

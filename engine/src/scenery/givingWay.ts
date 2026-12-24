@@ -10,11 +10,15 @@ export interface TallPlant {
   height: number;
 }
 
-/** Slot 0 belongs to flowers and grass, which never duck. */
+/** What a plant in the way does: its crown turns see-through, or the whole plant shrinks into its root. */
+export const PLANTS_IN_THE_WAY = ['fade', 'shrink'] as const;
+export type PlantsInTheWay = (typeof PLANTS_IN_THE_WAY)[number];
+
+/** Slot 0 belongs to flowers and grass, which are never in the way. */
 export const PLANT_SLOTS = 24;
 
-/** How far each plant has shrunk into its root, 0..1, by slot. The garden material reads it. */
-export const plantShrink = { value: new Array<number>(PLANT_SLOTS).fill(0) };
+/** How far each plant has given way, 0..1, by slot. `YieldingPlants` turns it into a picture. */
+export const plantsGivenWay = new Array<number>(PLANT_SLOTS).fill(0);
 
 interface Reach {
   /** Added to the half width and to the height of the plant. */
@@ -27,31 +31,31 @@ interface Reach {
   beyondLeaves: number;
 }
 
-const DUCKS: Reach = { aside: 0.7, above: 0.5, before: 0.4, nearCamera: 0.5, beyondLeaves: 0.5 };
-/** For the view expected in a moment. Tighter: a hero who only runs up to the plant and turns back never needs it hidden. */
-const DUCKS_AHEAD: Reach = { ...DUCKS, aside: 0.1 };
+const GIVES_WAY: Reach = { aside: 0.7, above: 0.5, before: 0.4, nearCamera: 0.5, beyondLeaves: 0.5 };
+/** For the view expected in a moment. Tighter: a hero who only runs up to the plant and turns back never needs it gone. */
+const GIVES_WAY_AHEAD: Reach = { ...GIVES_WAY, aside: 0.1 };
 /** Wider than one step of the hero, so that shuffling on one spot does not bring the plant back and forth. */
 const RETURNS: Reach = { aside: 2, above: 1.6, before: -0.5, nearCamera: 0.66, beyondLeaves: 1.7 };
 
 /** The way must stay free this long before a plant comes back. */
 const PATIENCE = 0.8;
-const DUCK_TIME = 0.11;
+const GIVE_WAY_TIME = 0.11;
 const RETURN_TIME = 0.3;
 
-/** A plant starts to duck before it covers the hero: the view is also checked this much later. */
+/** A plant starts to give way before it covers the hero: the view is also checked this much later. */
 const SECONDS_AHEAD = 0.15;
 const FURTHEST_AHEAD = 2;
 /** A camera that moves further in one frame has cut to another place. */
 const CUT_DISTANCE = 4;
 
 interface State {
-  isDucked: boolean;
+  givesWay: boolean;
   freeFor: number;
-  shrink: SmoothValue;
+  given: SmoothValue;
 }
 
-/** Hides plants that stand between the camera and the hero or right at the camera, calmly and with a memory. */
-export class PlantDucking {
+/** Decides which plants stand between the camera and the hero or right at the camera, calmly and with a memory. */
+export class GivingWay {
   private readonly states: State[];
   private readonly lastHero = new THREE.Vector3();
   private readonly lastCamera = new THREE.Vector3();
@@ -59,12 +63,12 @@ export class PlantDucking {
   private readonly cameraAhead = new THREE.Vector3();
   private hasCut = true;
 
-  /** The shrink of plant `i` is written to `shrink[i + 1]`. */
+  /** For plant `i` it writes to `given[i + 1]`. */
   constructor(
     private readonly plants: TallPlant[],
-    private readonly shrink: number[]
+    private readonly given: number[]
   ) {
-    this.states = plants.map(() => ({ isDucked: false, freeFor: 0, shrink: new SmoothValue() }));
+    this.states = plants.map(() => ({ givesWay: false, freeFor: 0, given: new SmoothValue() }));
   }
 
   /** The next view is a new one: plants take their places in it at once. */
@@ -86,20 +90,37 @@ export class PlantDucking {
         hides(plant, hero, camera, now) || hides(plant, this.heroAhead, this.cameraAhead, ahead);
 
       if (isCut) {
-        state.isDucked = isInTheWay(DUCKS, DUCKS_AHEAD);
+        state.givesWay = isInTheWay(GIVES_WAY, GIVES_WAY_AHEAD);
         state.freeFor = 0;
-        state.shrink.jumpTo(state.isDucked ? 1 : 0);
-      } else if (state.isDucked) {
+        state.given.jumpTo(state.givesWay ? 1 : 0);
+      } else if (state.givesWay) {
         state.freeFor = isInTheWay(RETURNS, RETURNS) ? 0 : state.freeFor + dt;
-        state.isDucked = state.freeFor < PATIENCE;
-      } else if (isInTheWay(DUCKS, DUCKS_AHEAD)) {
-        state.isDucked = true;
+        state.givesWay = state.freeFor < PATIENCE;
+      } else if (isInTheWay(GIVES_WAY, GIVES_WAY_AHEAD)) {
+        state.givesWay = true;
         state.freeFor = 0;
       }
-      const shrink = state.shrink.chase(state.isDucked ? 1 : 0, state.isDucked ? DUCK_TIME : RETURN_TIME, dt);
-      this.shrink[i + 1] = shrink > 0.995 ? 1 : Math.max(shrink, 0);
+      const given = state.given.chase(state.givesWay ? 1 : 0, state.givesWay ? GIVE_WAY_TIME : RETURN_TIME, dt);
+      this.given[i + 1] = given > 0.995 ? 1 : given < 0.005 ? 0 : given;
     });
   }
+}
+
+/** Outside of the crown and inside of it, where its leaves cover the whole screen. */
+const SEEN_THROUGH = { fromOutside: 0.36, fromInside: 0.12 };
+/** The crown gets thinner over this many metres before the camera touches it. */
+const APPROACH = 3;
+
+/** Of a plant that fades instead of shrinking. */
+export function opacityInTheWay({ root, radius, height }: TallPlant, camera: THREE.Vector3, given: number): number {
+  const aside = Math.max(Math.hypot(camera.x - root[0], camera.z - root[2]) - radius, 0);
+  const above = Math.max(camera.y - root[1] - height, root[1] - camera.y, 0);
+  const seen = THREE.MathUtils.lerp(
+    SEEN_THROUGH.fromInside,
+    SEEN_THROUGH.fromOutside,
+    THREE.MathUtils.smoothstep(Math.hypot(aside, above), 0, APPROACH)
+  );
+  return THREE.MathUtils.lerp(1, seen, given);
 }
 
 function lookAhead(target: THREE.Vector3, now: THREE.Vector3, before: THREE.Vector3, dt: number) {

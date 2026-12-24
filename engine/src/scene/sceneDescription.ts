@@ -1,6 +1,7 @@
 import type { CharacterLook, CharacterPose } from '../character/look';
 import type { BlockBuilder, Vec3 } from '../scenery/blockBuilder';
 import type { TimeOfDay } from '../scenery/daylight';
+import type { PlantsInTheWay } from '../scenery/givingWay';
 
 /*
  * Units are metres; +Y is up. A heading is an angle around Y in radians: 0 looks towards +Z, Math.PI towards -Z.
@@ -184,6 +185,8 @@ export interface SceneDescription {
   camera?: {
     /** Metres from the camera to the head of the hero, 9.3 by default. A standing phone gets 1.28 times more. */
     distance?: number;
+    /** Trees and bushes between the camera and the hero: 'fade' by default, 'shrink' takes them into the ground instead. */
+    plantsInTheWay?: PlantsInTheWay;
   };
 }
 

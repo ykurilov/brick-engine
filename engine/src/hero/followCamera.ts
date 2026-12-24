@@ -2,7 +2,7 @@ import type { CameraControlsImpl } from '@react-three/drei';
 import type { RapierCollider as Collider, RapierContext, RapierRigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
 import { onlooker } from '../screen/onlooker';
-import { PlantDucking, plantShrink, type TallPlant } from '../scenery/plantDucking';
+import { GivingWay, plantsGivenWay, type TallPlant } from '../scenery/givingWay';
 import { ClearView, type Obstacles } from './clearView';
 import { USUAL_LANDING, USUAL_RUN, movementOf, type Movement } from './movement';
 import { SmoothValue } from './smoothDamp';
@@ -56,7 +56,7 @@ export interface CameraSettings {
   movement: Movement;
 }
 
-/** Bodies marked with this never get in the way of the camera: thin posts, and plants that melt before it. */
+/** Bodies marked with this never get in the way of the camera: thin posts, and plants that give way to it. */
 export interface CameraPass {
   cameraPasses?: boolean;
 }
@@ -71,7 +71,7 @@ export class FollowCamera {
   private readonly toCamera = new THREE.Vector3();
   private readonly velocity = new THREE.Vector3();
   private readonly view: ClearView;
-  private readonly plants: PlantDucking;
+  private readonly plants: GivingWay;
   private heroBody: RapierRigidBody | null = null;
   private readonly distance: number;
   /** A close camera sees less around the hero, so the hero may get away from the middle less. */
@@ -96,7 +96,7 @@ export class FollowCamera {
     this.lagAboveRise = LAG_ABOVE_FALL * Math.sqrt(this.closeness);
     const followed = THREE.MathUtils.smoothstep(movement.jumpHeight / this.closeness, ...JUMPS_TO_FOLLOW);
     this.lagBelowJump = THREE.MathUtils.lerp(LAG_BELOW_JUMP, this.lagAboveRise, followed);
-    this.plants = new PlantDucking(tallPlants, plantShrink.value);
+    this.plants = new GivingWay(tallPlants, plantsGivenWay);
     this.view = new ClearView(this.obstacles(), givenDistance !== undefined);
   }
 

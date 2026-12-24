@@ -4,7 +4,7 @@ import { WATER_LEVEL } from '../scenery/atmosphere';
 import { TIMES_OF_DAY } from '../scenery/daylight';
 import { CAMERA_DISTANCE_LIMITS, DEFAULT_CAMERA_DISTANCE, cameraOffset } from '../hero/followCamera';
 import { MOVEMENT_LIMITS, movementOf } from '../hero/movement';
-import { PLANT_SLOTS } from '../scenery/plantDucking';
+import { PLANT_SLOTS, PLANTS_IN_THE_WAY } from '../scenery/givingWay';
 import { findCoincidingSurfaces } from './coincidingSurfaces';
 import { findLandMistakes, findThingsOnUnevenGround } from './checkLand';
 import { drawHills, drawPlatform, drawProps, drawSlopes } from './drawnThings';
@@ -304,6 +304,8 @@ export function checkScene(scene: SceneDescription, { startAt = scene.spawn, loo
   const { walkSpeed, runSpeed } = movementOf(scene);
   if (runSpeed < walkSpeed) report(`movement: бег (${runSpeed}) медленнее шага (${walkSpeed}). Подними runSpeed или опусти walkSpeed.`);
   checkWithin('camera.distance', scene.camera?.distance, CAMERA_DISTANCE_LIMITS);
+  const plantsInTheWay = scene.camera?.plantsInTheWay;
+  if (plantsInTheWay !== undefined) checkChoice('camera.plantsInTheWay', plantsInTheWay, PLANTS_IN_THE_WAY);
 
   return problems.length > 0 ? problems : picturesOf(scene);
 }

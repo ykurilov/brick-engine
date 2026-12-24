@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import { BlockBuilder, type Vec3 } from '../scenery/blockBuilder';
 import { bush, flower, grassTuft, tree } from '../scenery/greenery';
 import { PlantBuilder } from '../scenery/plantBuilder';
-import type { TallPlant } from '../scenery/plantDucking';
+import type { PlantsInTheWay, TallPlant } from '../scenery/givingWay';
 import { createSeededRandom } from '../scenery/seededRandom';
 import { STUD_HEIGHT, soleRise } from '../scenery/studs';
 import { mergePlants, type Plant } from './plants';
@@ -46,6 +46,9 @@ export interface SceneModel {
   gardens: THREE.BufferGeometry[];
   /** Plants that can hide the hero, in the order of their slots. */
   tallPlants: TallPlant[];
+  /** The same plants one by one, to be drawn apart from their garden. */
+  tallPlantShapes: THREE.BufferGeometry[];
+  plantsInTheWay: PlantsInTheWay;
   solids: Solid[];
   /** Hills and slopes as the hero meets them. */
   landforms: Landform[];
@@ -122,8 +125,10 @@ function buildSceneModel(scene: SceneDescription): SceneModel {
       chunk.forEach((draw) => draw(mesh));
       return mesh.build();
     }),
-    gardens: plants.geometries,
+    gardens: plants.gardens.map(({ garden }) => garden),
     tallPlants: plants.tallPlants,
+    tallPlantShapes: plants.gardens.flatMap(({ tall }) => tall),
+    plantsInTheWay: scene.camera?.plantsInTheWay ?? 'fade',
     solids,
     landforms: [...drawHills(scene), ...drawSlopes(scene)].map(({ geometry }) => ({
       corners: geometry.getAttribute('position').array as Float32Array,
@@ -183,7 +188,7 @@ function plantGardens(gardens: Garden[], land: Land) {
     bareZones.push({ x, z, halfX: bare, halfZ: bare });
   };
 
-  const geometries = gardens.map(({ position: [ox, oy, oz], trees = [], bushes = [], flowers = [] }) => {
+  const planted = gardens.map(({ position: [ox, oy, oz], trees = [], bushes = [], flowers = [] }) => {
     const plants: Plant[] = [];
     const plant = (x: number, z: number, foot: number, grow: (b: PlantBuilder, root: Vec3) => void, tall?: Omit<TallPlant, 'root'>) => {
       const b = new PlantBuilder();
@@ -216,7 +221,7 @@ function plantGardens(gardens: Garden[], land: Land) {
     }
     return plants;
   });
-  return { geometries: geometries.filter((plants) => plants.length > 0).map(mergePlants), tallPlants, solids, crowns, bareZones };
+  return { gardens: planted.filter((plants) => plants.length > 0).map(mergePlants), tallPlants, solids, crowns, bareZones };
 }
 
 /** Saw track clipped to the platform it is cut into. */

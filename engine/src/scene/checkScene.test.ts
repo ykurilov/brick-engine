@@ -67,6 +67,10 @@ describe('checkScene', () => {
     expect(checkScene(meadow({ movement: {}, camera: {} }))).toEqual([]);
   });
 
+  it.each(['fade', 'shrink'] as const)('accepts plants that %s in the way of the camera', (plantsInTheWay) => {
+    expect(checkScene(meadow({ camera: { plantsInTheWay } }))).toEqual([]);
+  });
+
   it('looks for a cramped camera where the camera of this scene stands', () => {
     // Only a camera further away than usual gets behind the house
     const scene = (distance?: number) => meadow({ props: [house(0, -8)], camera: { distance } });
@@ -81,6 +85,11 @@ describe('checkScene', () => {
     ['a run of a rocket', meadow({ movement: { runSpeed: 100 } }), /movement\.runSpeed: можно от/],
     ['a speed in words', meadow({ movement: { runSpeed: 'fast' as never } }), /movement\.runSpeed: нужно число/],
     ['a run slower than the walk', meadow({ movement: { walkSpeed: 8, runSpeed: 6 } }), /бег \(6\) медленнее шага \(8\)/],
+    [
+      'an unknown way for plants to make way',
+      meadow({ camera: { plantsInTheWay: 'vanish' as 'fade' } }),
+      /camera\.plantsInTheWay: нет варианта "vanish"\. Есть: fade, shrink\./,
+    ],
     ['a camera in the back of the head', meadow({ camera: { distance: 1 } }), /camera\.distance: можно от/],
     ['no platforms', meadow({ platforms: [] }), /нужна хотя бы одна/],
     ['a hero over the sea', meadow({ spawn: { position: [30, 2, 0], heading: 0 } }), /упадёт в море/],
