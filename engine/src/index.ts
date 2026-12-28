@@ -37,7 +37,7 @@ export type {
 } from './character/look';
 export { printOnSportJackets } from './character/blockrigOutfits';
 export { Character } from './character/Character';
-export { Pet, PetModel } from './character/Pet';
+export { downloadPets, Pet, PetModel } from './character/Pet';
 
 export { decor } from './decor';
 export { BlockBuilder, type Vec3 } from './scenery/blockBuilder';

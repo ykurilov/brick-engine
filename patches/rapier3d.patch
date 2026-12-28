@@ -1,0 +1,50 @@
+diff --git a/pipeline/world.js b/pipeline/world.js
+index 2fc949bd1ec051d406945029ff569938bce40d8f..9c4cf1769f0af96c8fc5159468a5c29d17515991 100644
+--- a/pipeline/world.js
++++ b/pipeline/world.js
+@@ -33,8 +33,8 @@ export class World {
+         this.multibodyJoints.free();
+         this.ccdSolver.free();
+         this.physicsPipeline.free();
+-        this.serializationPipeline.free();
+-        this.debugRenderPipeline.free();
++        this.serializationPipeline?.free();
++        this.debugRenderPipeline?.free();
+         this.characterControllers.forEach((controller) => controller.free());
+         this.pidControllers.forEach((controller) => controller.free());
+         // #if DIM3
+@@ -70,8 +70,7 @@ export class World {
+         this.multibodyJoints = new MultibodyJointSet(rawMultibodyJoints);
+         this.ccdSolver = new CCDSolver(rawCCDSolver);
+         this.physicsPipeline = new PhysicsPipeline(rawPhysicsPipeline);
+-        this.serializationPipeline = new SerializationPipeline(rawSerializationPipeline);
+-        this.debugRenderPipeline = new DebugRenderPipeline(rawDebugRenderPipeline);
++        /* Made when they are asked for: the wasm of the engine goes without them. */
+         this.characterControllers = new Set();
+         this.pidControllers = new Set();
+         // #if DIM3
+@@ -93,6 +92,7 @@ export class World {
+      * the state when `.takeSnapshot()` is called.
+      */
+     takeSnapshot() {
++        this.serializationPipeline ??= new SerializationPipeline();
+         return this.serializationPipeline.serializeAll(this.gravity, this.integrationParameters, this.islands, this.broadPhase, this.narrowPhase, this.bodies, this.colliders, this.impulseJoints, this.multibodyJoints);
+     }
+     /**
+@@ -112,6 +112,7 @@ export class World {
+      *                          debug rendering.
+      */
+     debugRender(filterFlags, filterPredicate) {
++        this.debugRenderPipeline ??= new DebugRenderPipeline();
+         this.debugRenderPipeline.render(this.bodies, this.colliders, this.impulseJoints, this.multibodyJoints, this.narrowPhase, filterFlags, filterPredicate);
+         return new DebugRenderBuffers(this.debugRenderPipeline.vertices, this.debugRenderPipeline.colors);
+     }
+diff --git a/rapier_wasm3d.js b/rapier_wasm3d.js
+index 2222d5de0eba56a59944b7692f1ac0e4fb30fc24..410a5665bc2461c8fc4c117e792947c2f96970bb 100644
+--- a/rapier_wasm3d.js
++++ b/rapier_wasm3d.js
+@@ -1,4 +1 @@
+-import * as wasm from "./rapier_wasm3d_bg.wasm";
+ export * from "./rapier_wasm3d_bg.js";
+-import { __wbg_set_wasm } from "./rapier_wasm3d_bg.js";
+-__wbg_set_wasm(wasm);

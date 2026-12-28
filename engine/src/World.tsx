@@ -2,8 +2,10 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { Canvas } from '@react-three/fiber';
 import { KeyboardControls, type KeyboardControlsEntry } from '@react-three/drei';
 import { Physics } from '@react-three/rapier';
+import { NeutralToneMapping } from 'three';
 import { DEFAULT_LOOK, type CharacterLook, type PetId } from './character/look';
-import { Pet } from './character/Pet';
+import { startPhysics } from './assets/startPhysics';
+import { Pet, preloadPet } from './character/Pet';
 import { FlyingBricks } from './effects/FlyingBricks';
 import { ControlledHero, type Hero } from './hero/hero';
 import { HeroBody } from './hero/HeroBody';
@@ -21,9 +23,11 @@ import { SunLight } from './scenery/SunLight';
 import { WorldScenery } from './scenery/WorldScenery';
 import { useInputMode } from './screen/inputMode';
 import { ProblemList } from './screen/ProblemList';
-import { Rehearsal } from './screen/Rehearsal';
+import { Rehearsal, RehearsalBeginning } from './screen/Rehearsal';
 import { TouchControls } from './screen/TouchControls';
 import { WorldContext, type WorldEvent } from './worldContext';
+
+startPhysics();
 
 const KEYBOARD_MAP: KeyboardControlsEntry[] = [
   { name: 'forward', keys: ['ArrowUp', 'KeyW'] },
@@ -36,6 +40,9 @@ const KEYBOARD_MAP: KeyboardControlsEntry[] = [
 
 /** A weak phone needs many seconds. It had better spend them unseen than stutter all the way. */
 const LONGEST_REHEARSAL_MS = 15000;
+
+/** Neutral keeps toy colours pure where ACES washes them out. */
+const PICTURE = { toneMapping: NeutralToneMapping, toneMappingExposure: 1 };
 
 const Scenery = memo(WorldScenery);
 const Bodies = memo(SceneBodies);
@@ -107,6 +114,7 @@ function CheckedWorld({
   children,
 }: WorldProps) {
   const [daylight] = useState(() => {
+    preloadPet(pet);
     // Materials outlive a scene, so each scene sets its light before anything of it is drawn
     showTimeOfDay(scene.timeOfDay);
     installPropLights(scene);
@@ -148,7 +156,9 @@ function CheckedWorld({
   return (
     <>
       <Canvas
-        shadows
+        // Set before anything is drawn: every shader depends on them and would be built again
+        shadows="percentage"
+        gl={PICTURE}
         dpr={PIXEL_DENSITY}
         camera={{ fov: 50, near: 0.2, far: 1000, position: [0, 7.6, 8.5] }}
         style={showsItself && !isReady ? { visibility: 'hidden' } : undefined}
@@ -159,6 +169,7 @@ function CheckedWorld({
         onContextMenu={(e) => e.preventDefault()}
       >
         <WorldContext.Provider value={world}>
+          <RehearsalBeginning scene={scene} />
           {/* Switches haze on in every material; its colour comes from the sky, see atmosphere.ts */}
           <fog attach="fog" args={['#bfe6f8', 35, 800]} />
           <Scenery scene={scene} />

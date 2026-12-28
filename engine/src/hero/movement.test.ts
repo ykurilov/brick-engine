@@ -1,11 +1,10 @@
+import * as rapier from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { FALLING_HEAVIER, MOVEMENT_LIMITS, WORLD_GRAVITY, jumpReach, movementOf, tossSpeed } from './movement';
 
 // The types of Node are not installed here
-const { createRequire } = await import('node:module' as string);
-const requireHere = createRequire(import.meta.url);
-/** The physics of the game itself, the copy that @react-three/rapier runs on. */
-const rapier = createRequire(requireHere.resolve('@react-three/rapier'))('@dimforge/rapier3d-compat');
+const { readFileSync } = await import('node:fs' as string);
+const WASM = new URL('../../node_modules/@dimforge/rapier3d-compat/rapier.wasm', import.meta.url);
 
 const [LOWEST, HIGHEST] = MOVEMENT_LIMITS.jumpHeight;
 const [LIGHTEST, HEAVIEST] = MOVEMENT_LIMITS.gravity;
@@ -33,7 +32,7 @@ function fly(upwardSpeed: number, gravity: number) {
 const TAKE_OFF_LIFT = 0.22;
 
 describe('movement of the hero', () => {
-  beforeAll(() => rapier.init({}));
+  beforeAll(() => rapier.init(readFileSync(WASM)));
 
   it('is the usual one without settings', () => {
     const usual = movementOf({});

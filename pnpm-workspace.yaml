@@ -7,5 +7,8 @@ onlyBuiltDependencies:
   - esbuild
 allowBuilds:
   esbuild: true
+overrides:
+  '@dimforge/rapier3d-compat': workspace:*
 patchedDependencies:
+  '@dimforge/rapier3d@0.19.2': patches/rapier3d.patch
   ecctrl: patches/ecctrl.patch

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { STUD_HEIGHT, STUD_RADIUS } from '../scenery/studs';
+import { facesOut } from '../scenery/facesOut';
 import type { Vec3 } from '../scenery/blockBuilder';
 import { NO_SWITCH } from '../scenery/lightSwitches';
 import type { Relief, SlopeShape } from './land';
@@ -185,10 +186,10 @@ export class PlasticMesh {
   }
 
   private vertex(p: Vec3, n: Vec3, color: THREE.Color, shade: number, cell: [number, number, number, number]) {
-    this.positions.push(...p);
-    this.normals.push(...n);
+    this.positions.push(p[0], p[1], p[2]);
+    this.normals.push(n[0], n[1], n[2]);
     this.colors.push(color.r * shade, color.g * shade, color.b * shade);
-    this.studCells.push(...cell);
+    this.studCells.push(cell[0], cell[1], cell[2], cell[3]);
     this.glows.push(0, 0, 0);
     return this.positions.length / 3 - 1;
   }
@@ -306,11 +307,7 @@ export class PlasticMesh {
 
   /** Orders the corners so the front side looks where the normals point. */
   private triangle(a: number, b: number, c: number) {
-    const at = (list: number[], i: number) => new THREE.Vector3().fromArray(list, i * 3);
-    const pa = at(this.positions, a);
-    const face = at(this.positions, b).sub(pa).cross(at(this.positions, c).sub(pa));
-    const outward = at(this.normals, a).add(at(this.normals, b)).add(at(this.normals, c));
-    if (face.dot(outward) >= 0) this.indices.push(a, b, c);
+    if (facesOut(this.positions, this.normals, a, b, c)) this.indices.push(a, b, c);
     else this.indices.push(a, c, b);
   }
 }

@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import type { Vec3 } from './blockBuilder';
+import { facesOut } from './facesOut';
 import { PLANT_PAINTS, type PlantPaint } from './plantPaints';
 
 /** How much a corner of a plant moves: with the whole plant, and by itself as leaves do. */
 type Sway = [bend: number, flutter: number];
 
 const STILL: Sway = [0, 0];
+
+const corner = new THREE.Vector3();
+const outwards = new THREE.Vector3();
 
 /** Four corners from the foot of the picture to its top; `normal` is where the light finds the leaf, not where the card looks. */
 interface Card {
@@ -53,17 +57,13 @@ export class PlantBuilder {
     this.normals.push(n.x, n.y, n.z);
     this.colors.push(color.r * shade, color.g * shade, color.b * shade);
     this.uvs.push(left + width * u, bottom + height * v);
-    this.sways.push(...sway);
+    this.sways.push(sway[0], sway[1]);
     return this.positions.length / 3 - 1;
   }
 
   /** Looks out where the normals point. */
   triangle(a: number, b: number, c: number) {
-    const at = (list: number[], i: number) => new THREE.Vector3().fromArray(list, i * 3);
-    const pa = at(this.positions, a);
-    const face = at(this.positions, b).sub(pa).cross(at(this.positions, c).sub(pa));
-    const outward = at(this.normals, a).add(at(this.normals, b)).add(at(this.normals, c));
-    if (face.dot(outward) >= 0) this.solid.push(a, b, c);
+    if (facesOut(this.positions, this.normals, a, b, c)) this.solid.push(a, b, c);
     else this.solid.push(a, c, b);
   }
 
@@ -73,13 +73,14 @@ export class PlantBuilder {
   }
 
   card(paint: PlantPaint, { center, right, up, normal, color, shade, sway }: Card) {
-    const corner = (u: number, v: number) =>
+    const foot: Sway = [sway[0], sway[1] * 0.3];
+    const at = (u: number, v: number) =>
       this.vertex(
-        center.clone().addScaledVector(right, u * 2 - 1).addScaledVector(up, v * 2 - 1),
+        corner.copy(center).addScaledVector(right, u * 2 - 1).addScaledVector(up, v * 2 - 1),
         normal, color, shade[v], paint, u, v,
-        [sway[0], v ? sway[1] : sway[1] * 0.3]
+        v ? sway : foot
       );
-    const [a, b, c, d] = [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)];
+    const [a, b, c, d] = [at(0, 0), at(1, 0), at(1, 1), at(0, 1)];
     this.leaves.push(a, b, c, a, c, d);
   }
 
@@ -94,9 +95,9 @@ export class PlantBuilder {
       const front = side.clone().cross(along);
       return Array.from({ length: segments + 1 }, (_, k) => {
         const angle = (k / segments) * Math.PI * 2;
-        const out = side.clone().multiplyScalar(Math.cos(angle)).addScaledVector(front, Math.sin(angle));
+        const out = outwards.copy(side).multiplyScalar(Math.cos(angle)).addScaledVector(front, Math.sin(angle));
         const far = radius * (1 + roots * (k % 3 ? 0.3 : 0.9));
-        return this.vertex(path[i].clone().addScaledVector(out, far), out, color, shade, paint, k / segments, i / (rings.length - 1), [sway, 0]);
+        return this.vertex(corner.copy(path[i]).addScaledVector(out, far), out, color, shade, paint, k / segments, i / (rings.length - 1), [sway, 0]);
       });
     });
     ids.slice(1).forEach((next, i) => {

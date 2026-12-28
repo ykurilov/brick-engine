@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
-import { Environment, Lightformer } from '@react-three/drei';
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { Lightformer } from '@react-three/drei';
 import * as THREE from 'three';
+import { ReflectedRoom } from '../assets/ReflectedRoom';
 import { onlooker } from '../screen/onlooker';
 import type { Daylight } from './daylight';
 import { heroFeet } from './heroGroundShadow';
-import { SHADOW_MAP_SIZE } from './renderQuality';
+import { REFLECTIONS_SIZE, SHADOW_MAP_SIZE } from './renderQuality';
 
 /** Half of the area with real shadows around the hero, in world units. */
 const SHADOW_REACH = 24;
@@ -23,20 +24,12 @@ export function SunLight({ focus, daylight }: { focus: THREE.Vector3; daylight: 
   const [ahead, behind, below] = reflections.panels;
   const lightRef = useRef<THREE.DirectionalLight>(null);
   const target = useMemo(() => new THREE.Object3D(), []);
-  const gl = useThree((s) => s.gl);
 
   const axes = useMemo(() => {
     const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), direction).normalize();
     const up = new THREE.Vector3().crossVectors(direction, right).normalize();
     return { right, up, center: new THREE.Vector3() };
   }, [direction]);
-
-  useEffect(() => {
-    // Neutral keeps toy colours pure where ACES washes them out
-    gl.toneMapping = THREE.NeutralToneMapping;
-    gl.toneMappingExposure = 1.0;
-    gl.shadowMap.type = THREE.PCFShadowMap;
-  }, [gl]);
 
   useFrame(() => {
     const light = lightRef.current;
@@ -64,7 +57,7 @@ export function SunLight({ focus, daylight }: { focus: THREE.Vector3; daylight: 
 
   return (
     <>
-      <Environment resolution={128} frames={1}>
+      <ReflectedRoom resolution={REFLECTIONS_SIZE}>
         <mesh scale={60}>
           <sphereGeometry args={[1, 16, 12]} />
           <meshBasicMaterial color={reflections.around} side={THREE.BackSide} />
@@ -72,7 +65,7 @@ export function SunLight({ focus, daylight }: { focus: THREE.Vector3; daylight: 
         <Lightformer form="rect" {...ahead} scale={[26, 10, 1]} position={[-14, 16, -10]} />
         <Lightformer form="rect" {...behind} scale={[14, 10, 1]} position={[-16, 12, 18]} />
         <Lightformer form="rect" {...below} scale={[60, 60, 1]} position={[0, -14, 0]} />
-      </Environment>
+      </ReflectedRoom>
 
       <hemisphereLight args={[sky.above, sky.below, sky.intensity]} />
       <primitive object={target} />

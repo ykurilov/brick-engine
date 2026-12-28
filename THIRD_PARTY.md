@@ -8,7 +8,9 @@
 
 | Что | Где | Чьё | Лицензия |
 |---|---|---|---|
-| Модели питомцев: пчела, кот, собака, лиса, панда, пингвин | `engine/assets/pets` | Kenney, набор [Cube Pets](https://kenney.nl/assets/cube-pets) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/): можно всё, автора указывать не обязательно. Мы вшили текстуру набора внутрь каждого файла, сами модели не меняли |
+| Модели питомцев: пчела, кот, собака, лиса, панда, пингвин | `engine/assets/pets` | Kenney, набор [Cube Pets](https://kenney.nl/assets/cube-pets) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/): можно всё, автора указывать не обязательно. Мы вшили текстуру набора внутрь каждого файла и убрали лишние анимации, вид моделей не меняли |
+| Физика, собранная для браузера | `vendor/physics` | [rapier](https://github.com/dimforge/rapier.js) 0.19.2, © Dimforge EURL. Из файла `rapier.wasm` мы убрали функции, которые движку не нужны, загрузку написали свою, лицензия лежит рядом | Apache-2.0 |
+| Правка физики | `patches/rapier3d.patch` | меняет несколько строк библиотеки [rapier](https://github.com/dimforge/rapier.js), чтобы файл физики загружался отдельно | Apache-2.0 |
 | Правка движения героя | `patches/ecctrl.patch` | меняет несколько строк библиотеки [ecctrl](https://github.com/pmndrs/ecctrl), © Erdong Chen | MIT |
 | Сборка персонажей | `vendor/blockrig` | часть библиотеки [blockrig](https://github.com/dimasma0305/blockrig) 0.5.0, © dimasma0305. Файлы в `src` не менялись, лицензия лежит рядом | MIT |
 | Таблица имён и чисел цветов | `vendor/blockrig/src/brickcolor.js` | blockrig взял её из [rbx-dom](https://github.com/rojo-rbx/rbx-dom), © The Rojo Developers | MIT |
@@ -53,7 +55,7 @@
 | [three](https://github.com/mrdoob/three.js) | 3D в браузере | MIT |
 | [react, react-dom](https://github.com/facebook/react) | экран игры | MIT |
 | [@react-three/fiber](https://github.com/pmndrs/react-three-fiber), [drei](https://github.com/pmndrs/drei) | связывают three и React | MIT |
-| [@react-three/rapier](https://github.com/pmndrs/react-three-rapier), [@dimforge/rapier3d-compat](https://github.com/dimforge/rapier.js) | физика | MIT, Apache-2.0 |
+| [@react-three/rapier](https://github.com/pmndrs/react-three-rapier), [@dimforge/rapier3d](https://github.com/dimforge/rapier.js) | физика | MIT, Apache-2.0 |
 | [ecctrl](https://github.com/pmndrs/ecctrl) | движение героя | MIT |
 | [zustand](https://github.com/pmndrs/zustand) | хранение состояния | MIT |
 | [vite](https://github.com/vitejs/vite), [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react), [vitest](https://github.com/vitest-dev/vitest) | сборка и тесты | MIT |

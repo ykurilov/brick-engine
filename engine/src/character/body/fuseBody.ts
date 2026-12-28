@@ -303,42 +303,85 @@ function keepWithin(piece: THREE.BufferGeometry, halfWidth: number) {
 
 type Cut = { axis: 'x' | 'y' | 'z'; level: number };
 
-/** Cuts the triangles along a plane, so that a flat side can bend there. */
-function cutAt(geometry: THREE.BufferGeometry, { axis, level }: Cut): THREE.BufferGeometry {
-  const names = Object.keys(geometry.attributes);
-  const sizes = names.map((name) => geometry.getAttribute(name).itemSize);
-  const kept: number[][] = names.map(() => []);
-  const position = geometry.getAttribute('position');
-  type Corner = { at: number; values: number[][] };
-  const cornerAt = (i: number): Corner => ({
-    at: position.getComponent(i, 'xyz'.indexOf(axis)),
-    values: names.map((name, n) => Array.from({ length: sizes[n] }, (_, k) => geometry.getAttribute(name).getComponent(i, k))),
-  });
-  const between = (a: Corner, b: Corner): Corner => {
-    // Always from the lower one: both triangles of a side get exactly the same point
-    const [low, high] = a.at < b.at ? [a, b] : [b, a];
-    const t = (level - low.at) / (high.at - low.at);
-    return { at: level, values: low.values.map((v, n) => v.map((from, k) => from + (high.values[n][k] - from) * t)) };
-  };
-  for (let i = 0; i < position.count; i += 3) {
-    const corners = [cornerAt(i), cornerAt(i + 1), cornerAt(i + 2)];
+/** Corners of triangles one after another, all numbers of a corner together. */
+interface Corners {
+  data: Float32Array;
+  /** Numbers in a corner. */
+  size: number;
+}
+
+/** A triangle cut by a plane has at most four corners on one side of it. */
+const MOST_CORNERS = 4;
+
+/** Cuts the triangles along a plane, so that a flat side can bend there. The position comes first in every corner. */
+function cutAt({ data, size }: Corners, { axis, level }: Cut): Corners {
+  const place = 'xyz'.indexOf(axis);
+  // Of a cut triangle come out three
+  const kept = new Float32Array(data.length * 3);
+  let length = 0;
+  const cut = new Float64Array(MOST_CORNERS * size);
+  for (let i = 0; i < data.length; i += size * 3) {
+    const at = [data[i + place], data[i + size + place], data[i + size * 2 + place]];
+    const isWhole = (at[0] >= level && at[1] >= level && at[2] >= level) || (at[0] <= level && at[1] <= level && at[2] <= level);
+    if (isWhole) {
+      kept.set(data.subarray(i, i + size * 3), length);
+      length += size * 3;
+      continue;
+    }
     for (const side of [1, -1]) {
-      const cut: Corner[] = [];
-      corners.forEach((corner, k) => {
-        const next = corners[(k + 1) % 3];
-        if ((corner.at - level) * side >= 0) cut.push(corner);
-        if ((corner.at - level) * (next.at - level) < 0) cut.push(between(corner, next));
-      });
-      if (cut.every((corner) => corner.at === level) && side < 0) continue;
-      for (let k = 2; k < cut.length; k++) {
-        for (const corner of [cut[0], cut[k - 1], cut[k]]) corner.values.forEach((v, n) => kept[n].push(...v));
+      let count = 0;
+      for (let k = 0; k < 3; k += 1) {
+        const next = (k + 1) % 3;
+        if ((at[k] - level) * side >= 0) {
+          for (let n = 0; n < size; n += 1) cut[count * size + n] = data[i + k * size + n];
+          count += 1;
+        }
+        if ((at[k] - level) * (at[next] - level) < 0) {
+          // Always from the lower one: both triangles of a side get exactly the same point
+          const [low, high] = at[k] < at[next] ? [k, next] : [next, k];
+          const t = (level - at[low]) / (at[high] - at[low]);
+          for (let n = 0; n < size; n += 1) {
+            const from = data[i + low * size + n];
+            cut[count * size + n] = from + (data[i + high * size + n] - from) * t;
+          }
+          count += 1;
+        }
+      }
+      for (let k = 2; k < count; k += 1) {
+        for (const corner of [0, k - 1, k]) {
+          for (let n = 0; n < size; n += 1) kept[length + n] = cut[corner * size + n];
+          length += size;
+        }
       }
     }
   }
-  const pieces = new THREE.BufferGeometry();
-  names.forEach((name, n) => pieces.setAttribute(name, new THREE.Float32BufferAttribute(kept[n], sizes[n])));
+  return { data: kept.slice(0, length), size };
+}
+
+/** Cuts the whole geometry along every plane in turn. */
+function cutAlong(geometry: THREE.BufferGeometry, cuts: Cut[]): THREE.BufferGeometry {
+  const names = Object.keys(geometry.attributes).sort((a, b) => Number(b === 'position') - Number(a === 'position'));
+  const attributes = names.map((name) => geometry.getAttribute(name));
+  const size = attributes.reduce((sum, { itemSize }) => sum + itemSize, 0);
+  const { count } = attributes[0];
+  const data = new Float32Array(count * size);
+  let from = 0;
+  for (const { array, itemSize } of attributes) {
+    for (let i = 0; i < count; i += 1) for (let k = 0; k < itemSize; k += 1) data[i * size + from + k] = array[i * itemSize + k];
+    from += itemSize;
+  }
+  const pieces = cuts.reduce(cutAt, { data, size });
+  const result = new THREE.BufferGeometry();
+  const corners = pieces.data.length / size;
+  from = 0;
+  attributes.forEach(({ itemSize }, n) => {
+    const array = new Float32Array(corners * itemSize);
+    for (let i = 0; i < corners; i += 1) for (let k = 0; k < itemSize; k += 1) array[i * itemSize + k] = pieces.data[i * size + from + k];
+    result.setAttribute(names[n], new THREE.BufferAttribute(array, itemSize));
+    from += itemSize;
+  });
   geometry.dispose();
-  return pieces;
+  return result;
 }
 
 /**
@@ -358,7 +401,7 @@ function bendingWaist({ min, max }: Bounds, hips: number, startsAt: number) {
     ...steps('z', min.z, max.z - min.z, WAIST_COLUMNS / 2).slice(0, -1),
   ];
   const hold: SecondHold = { bone: hips, share: (y) => 1 - THREE.MathUtils.smoothstep(y, from, from + height) };
-  return { hold, cut: (geometry: THREE.BufferGeometry) => cuts.reduce(cutAt, geometry) };
+  return { hold, cut: (geometry: THREE.BufferGeometry) => cutAlong(geometry, cuts) };
 }
 
 /** A thigh reaching up past its joint would swing out through the back of the hips. Above the joint it is only round. */

@@ -17,3 +17,11 @@ export function drawEverything(gl: THREE.WebGLRenderer, scene: THREE.Scene, came
   for (const object of hidden) object.visible = false;
   for (const object of culled) object.frustumCulled = true;
 }
+
+/** Tells whether the video card has finished all it was asked for so far. Asking does not stop the page. */
+export function whenDrawn(gl: THREE.WebGLRenderer): () => boolean {
+  const context = gl.getContext() as WebGL2RenderingContext;
+  const fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  context.flush();
+  return () => !fence || context.isContextLost() || context.getSyncParameter(fence, context.SYNC_STATUS) === context.SIGNALED;
+}

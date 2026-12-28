@@ -20,7 +20,7 @@ const surfaceOf = (m: THREE.Material) =>
   [m.type, m.side, m.transparent ? m.uuid : '', isMetal(m) ? 'metal' : ''].join('/');
 
 /** Colours come from the vertices, and the avatar's own glow has to follow them too. */
-function vertexColoured(source: THREE.Material): THREE.Material {
+export function vertexColoured(source: THREE.Material): THREE.Material {
   const material = source.clone() as THREE.MeshStandardMaterial;
   material.vertexColors = true;
   material.color.set(0xffffff);

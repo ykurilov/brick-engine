@@ -200,19 +200,25 @@ function halved(pixels: Float32Array, size: number) {
   const result = new Float32Array(half * half * 4);
   for (let y = 0; y < half; y += 1) {
     for (let x = 0; x < half; x += 1) {
-      const four = [0, 1, size, size + 1].map((step) => (y * 2 * size + x * 2 + step) * 4);
-      const opacity = four.reduce((sum, i) => sum + pixels[i + 3], 0);
-      for (let c = 0; c < 3; c += 1) {
-        result[(y * half + x) * 4 + c] = four.reduce((sum, i) => sum + pixels[i + c] * (opacity ? pixels[i + 3] / opacity : 0.25), 0);
+      const to = (y * half + x) * 4;
+      // Four neighbours: two in this row and two in the next one
+      const i = (y * 2 * size + x * 2) * 4;
+      const j = i + size * 4;
+      const [a, b, c, d] = [pixels[i + 3], pixels[i + 7], pixels[j + 3], pixels[j + 7]];
+      const opacity = a + b + c + d;
+      for (let k = 0; k < 3; k += 1) {
+        result[to + k] = opacity
+          ? pixels[i + k] * (a / opacity) + pixels[i + 4 + k] * (b / opacity) + pixels[j + k] * (c / opacity) + pixels[j + 4 + k] * (d / opacity)
+          : pixels[i + k] * 0.25 + pixels[i + 4 + k] * 0.25 + pixels[j + k] * 0.25 + pixels[j + 4 + k] * 0.25;
       }
-      result[(y * half + x) * 4 + 3] = opacity / 4;
+      result[to + 3] = opacity / 4;
     }
   }
   return result;
 }
 
-const toBytes = (pixels: Float32Array, size: number): Copy => ({
-  data: Uint8Array.from(pixels, (value) => Math.min(255, Math.round(value))),
-  width: size,
-  height: size,
-});
+function toBytes(pixels: Float32Array, size: number): Copy {
+  const data = new Uint8Array(pixels.length);
+  for (let i = 0; i < pixels.length; i += 1) data[i] = Math.min(255, Math.round(pixels[i]));
+  return { data, width: size, height: size };
+}

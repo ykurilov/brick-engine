@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { craftOf, craftOfAnother, type BlockMaterial } from './craftMaterial';
+import { facesOut } from './facesOut';
 import { PlantBuilder } from './plantBuilder';
 
 export type Vec3 = [number, number, number];
@@ -82,17 +83,21 @@ export class BlockBuilder {
     const bevel = sharp ? 0 : wanted;
     const place = this.shapePlacer(center, half[1], style, size);
     // Three vertices per corner, one for each face it touches
-    const vertex = (axis: number, corner: number) => {
-      const p: Vec3 = [0, 0, 0];
-      const n: Vec3 = [0, 0, 0];
-      for (const a of FACE_AXES) {
-        const sign = corner & (1 << a) ? 1 : -1;
-        p[a] = sign * (a === axis ? half[a] : half[a] - bevel);
-        if (a === axis) n[a] = sign;
+    const first = this.positions.length / 3;
+    for (const axis of FACE_AXES) {
+      for (let corner = 0; corner < 8; corner += 1) {
+        const [x, y, z] = [corner & 1 ? 1 : -1, corner & 2 ? 1 : -1, corner & 4 ? 1 : -1];
+        place(
+          x * (axis === 0 ? half[0] : half[0] - bevel),
+          y * (axis === 1 ? half[1] : half[1] - bevel),
+          z * (axis === 2 ? half[2] : half[2] - bevel),
+          axis === 0 ? x : 0,
+          axis === 1 ? y : 0,
+          axis === 2 ? z : 0
+        );
       }
-      return place(p, n);
-    };
-    const ids = FACE_AXES.map((axis) => Array.from({ length: 8 }, (_, corner) => vertex(axis, corner)));
+    }
+    const id = (axis: number, corner: number) => first + axis * 8 + corner;
 
     for (const a of FACE_AXES) {
       const b = (a + 1) % 3;
@@ -100,15 +105,15 @@ export class BlockBuilder {
       const B = 1 << b;
       const C = 1 << c;
       for (const s of [0, 1 << a]) {
-        this.quad(ids[a][s], ids[a][s | B], ids[a][s | B | C], ids[a][s | C]);
+        this.quad(id(a, s), id(a, s | B), id(a, s | B | C), id(a, s | C));
         if (sharp) continue;
         for (const t of [0, B]) {
-          this.quad(ids[a][s | t], ids[a][s | t | C], ids[b][s | t | C], ids[b][s | t]);
+          this.quad(id(a, s | t), id(a, s | t | C), id(b, s | t | C), id(b, s | t));
         }
       }
     }
     for (let corner = 0; !sharp && corner < 8; corner += 1) {
-      this.triangle(ids[0][corner], ids[1][corner], ids[2][corner]);
+      this.triangle(id(0, corner), id(1, corner), id(2, corner));
     }
     return this;
   }
@@ -126,7 +131,7 @@ export class BlockBuilder {
         const c = Math.cos(angle);
         const s = Math.sin(angle);
         const flat = Math.sqrt(1 - up * up);
-        return place([c * r, y, s * r], [c * flat, up, s * flat]);
+        return place(c * r, y, s * r, c * flat, up, s * flat);
       });
     const tilt = slope / Math.hypot(1, slope);
     const rings = [
@@ -161,12 +166,14 @@ export class BlockBuilder {
     for (let i = 0; i < position.count; i += 1) {
       n.set(normal.getX(i) / scale[0], normal.getY(i) / scale[1], normal.getZ(i) / scale[2]).normalize();
       ids.push(
-        place(
-          [position.getX(i) * scale[0], position.getY(i) * scale[1], position.getZ(i) * scale[2]],
-          [n.x, n.y, n.z]
-        )
+        place(position.getX(i) * scale[0], position.getY(i) * scale[1], position.getZ(i) * scale[2], n.x, n.y, n.z)
       );
-      if (craft) this.crafts.splice(-4, 4, craftOfAnother(craft.getX(i), this.craftedShapes), craft.getY(i), craft.getZ(i), craft.getW(i));
+      if (!craft) continue;
+      const last = this.crafts.length - 4;
+      this.crafts[last] = craftOfAnother(craft.getX(i), this.craftedShapes);
+      this.crafts[last + 1] = craft.getY(i);
+      this.crafts[last + 2] = craft.getZ(i);
+      this.crafts[last + 3] = craft.getW(i);
     }
     const count = index ? index.count : position.count;
     for (let i = 0; i < count; i += 3) {
@@ -211,23 +218,27 @@ export class BlockBuilder {
       });
     }
     const craft = style.material && craftOf(style.material, { size, center, radius, number: (this.craftedShapes += 1) });
-    return (p: Vec3, n: Vec3) => {
-      const x = center[0] + p[0] * cos + p[2] * sin;
-      const z = center[2] - p[0] * sin + p[2] * cos;
-      const nx = n[0] * cos + n[2] * sin;
-      const nz = -n[0] * sin + n[2] * cos;
+    const lowest = Math.max(halfHeight, 0.001);
+    const sway = style.sway ?? 0;
+    const soft = style.soft ?? false;
+    // Runs for every vertex of the world while the player waits: plain numbers, no objects
+    return (px: number, py: number, pz: number, normalX: number, normalY: number, normalZ: number) => {
+      const x = center[0] + px * cos + pz * sin;
+      const z = center[2] - px * sin + pz * cos;
+      const nx = normalX * cos + normalZ * sin;
+      const nz = -normalX * sin + normalZ * cos;
       this.positions.push(
         frame.x + x * frame.cos + z * frame.sin,
-        frame.y + center[1] + p[1],
+        frame.y + center[1] + py,
         frame.z - x * frame.sin + z * frame.cos
       );
-      this.normals.push(nx * frame.cos + nz * frame.sin, n[1], -nx * frame.sin + nz * frame.cos);
-      const shade = low + (high - low) * ((p[1] / Math.max(halfHeight, 0.001)) * 0.5 + 0.5);
+      this.normals.push(nx * frame.cos + nz * frame.sin, normalY, -nx * frame.sin + nz * frame.cos);
+      const shade = low + (high - low) * ((py / lowest) * 0.5 + 0.5);
       this.colors.push(r * shade, g * shade, b * shade);
-      this.sways.push(style.sway ?? 0);
-      this.softs.push(style.soft ?? false);
-      this.glows.push(...glow);
-      if (craft) this.crafts.push(craft.code, p[0] + craft.shift[0], p[1] + craft.shift[1], p[2] + craft.shift[2]);
+      this.sways.push(sway);
+      this.softs.push(soft);
+      this.glows.push(glow[0], glow[1], glow[2]);
+      if (craft) this.crafts.push(craft.code, px + craft.shift[0], py + craft.shift[1], pz + craft.shift[2]);
       else this.crafts.push(0, 0, 0, 0);
       return this.positions.length / 3 - 1;
     };
@@ -240,19 +251,7 @@ export class BlockBuilder {
 
   /** Orders the corners so the front side looks where the normals point. */
   private triangle(a: number, b: number, c: number) {
-    const p = this.positions;
-    const n = this.normals;
-    const ux = p[b * 3] - p[a * 3];
-    const uy = p[b * 3 + 1] - p[a * 3 + 1];
-    const uz = p[b * 3 + 2] - p[a * 3 + 2];
-    const vx = p[c * 3] - p[a * 3];
-    const vy = p[c * 3 + 1] - p[a * 3 + 1];
-    const vz = p[c * 3 + 2] - p[a * 3 + 2];
-    const facing =
-      (uy * vz - uz * vy) * (n[a * 3] + n[b * 3] + n[c * 3]) +
-      (uz * vx - ux * vz) * (n[a * 3 + 1] + n[b * 3 + 1] + n[c * 3 + 1]) +
-      (ux * vy - uy * vx) * (n[a * 3 + 2] + n[b * 3 + 2] + n[c * 3 + 2]);
-    if (facing >= 0) this.indices.push(a, b, c);
+    if (facesOut(this.positions, this.normals, a, b, c)) this.indices.push(a, b, c);
     else this.indices.push(a, c, b);
   }
 }

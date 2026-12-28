@@ -1,8 +1,9 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { useAnimations, useGLTF } from '@react-three/drei';
+import { useAnimations } from '@react-three/drei';
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { preloadModel, useModel } from '../assets/loadedModel';
 import { SOLES_BELOW_CENTRE } from '../hero/footing';
 import { createHeroTrack, heroTrack, type HeroTrack } from '../hero/heroTrack';
 import { easing } from '../hero/smoothDamp';
@@ -19,6 +20,16 @@ const MODELS: Record<Exclude<PetId, 'none'>, string> = {
   bee: new URL('../../assets/pets/bee.glb', import.meta.url).href,
   penguin: new URL('../../assets/pets/penguin.glb', import.meta.url).href,
 };
+
+/** Starts the download of the model before the pet is drawn. */
+export function preloadPet(petId: PetId) {
+  if (petId !== 'none') preloadModel(MODELS[petId]);
+}
+
+/** Puts the models of all pets into the cache of the browser, for games where the pet can be changed. */
+export function downloadPets() {
+  for (const url of Object.values(MODELS)) fetch(url, { priority: 'low' }).catch(() => {});
+}
 
 interface PetProps {
   petId: PetId;
@@ -63,7 +74,7 @@ function chooseClip(current: string, speed: number, airborne: boolean, dancing: 
 }
 
 function LoadedPet({ modelPath, flies, soleRise, isCelebrating, posesAt }: LoadedPetProps) {
-  const { scene, animations } = useGLTF(modelPath);
+  const { scene, animations } = useModel(modelPath);
   const pet = useMemo(() => {
     const cloned = clone(scene);
     cloned.traverse((obj) => {
@@ -151,7 +162,7 @@ function LoadedPet({ modelPath, flies, soleRise, isCelebrating, posesAt }: Loade
 
 /** The bare model: it neither moves nor follows anybody. Suspends while it loads. */
 export function PetModel({ petId }: { petId: Exclude<PetId, 'none'> }) {
-  const { scene } = useGLTF(MODELS[petId]);
+  const { scene } = useModel(MODELS[petId]);
   const model = useMemo(() => clone(scene), [scene]);
   return <primitive object={model} />;
 }
